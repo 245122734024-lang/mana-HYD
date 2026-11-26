@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Mana Hyd — Admin</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+</head>
+<body class="bg-[#121214] text-zinc-100 min-h-screen">
+  <div class="max-w-5xl mx-auto p-4 sm:p-6">
+    <div class="flex items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-3">
+        <img src="logo.webp" alt="" class="w-10 h-10 object-contain" />
+        <h1 class="text-lg font-extrabold">Mana Hyd — Admin</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/" class="text-xs text-zinc-400 hover:text-white">View site</a>
+        <button id="logoutBtn" class="hidden text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">Log out</button>
+      </div>
+    </div>
+
+    <!-- Login -->
+    <form id="loginForm" class="max-w-sm rounded-2xl bg-zinc-900 border border-zinc-800 p-5 space-y-3">
+      <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">Admin key</label>
+      <input id="keyInput" type="password" autocomplete="current-password" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3.5 py-2.5 text-sm focus:outline-none focus:border-red-500" />
+      <button class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-bold">Log in</button>
+      <p id="loginMsg" class="text-xs text-red-400"></p>
+    </form>
+
+    <!-- Dashboard -->
+    <div id="dash" class="hidden">
+      <div id="filters" class="flex flex-wrap items-center gap-2 mb-4"></div>
+      <div id="list" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let adminKey = sessionStorage.getItem('mana_hyd_admin_key') || '';
+    let reports = [];
+    let filter = null; // null = pick a sensible default after the first load
+    const objectUrls = [];
+
+    const authHeaders = () => ({ 'Content-Type': 'application/json', 'x-admin-key': adminKey });
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, { ...opts, headers: { ...authHeaders(), ...(opts.headers || {}) } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+      return data;
+    }
+
+    async function login(key) {
+      adminKey = key;
+      try {
+        await api('/api/admin/check');
+      } catch (e) {
+        adminKey = '';
+        throw e;
+      }
+      sessionStorage.setItem('mana_hyd_admin_key', key);
+      $('loginForm').classList.add('hidden');
+      $('dash').classList.remove('hidden');
+      $('logoutBtn').classList.remove('hidden');
+      await load();
+    }
+
+    async function load() {
+      reports = await api('/api/admin/reports');
+      if (filter === null) filter = reports.some(r => r.solvePending) ? 'Pending' : 'Open';
+      render();
+    }
+
+    function matches(r) {
+      if (filter === 'Pending') return r.solvePending;
+      if (filter === 'All') return true;
+      return r.status === filter;
+    }
+
+    function renderFilters() {
+      const pendingCount = reports.filter(r => r.solvePending).length;
+      const f = $('filters');
+      f.textContent = '';
+      [['Pending', `Pending approval (${pendingCount})`], ['Open', 'Open'], ['Solved', 'Solved'], ['All', 'All']].forEach(([key, label]) => {
+        const b = document.createElement('button');
+        const on = filter === key;
+        const attention = key === 'Pending' && pendingCount > 0;
+        b.className = 'text-xs px-3 py-1.5 rounded-full font-semibold ' +
+          (on ? 'bg-red-600 text-white' : attention ? 'bg-amber-500/20 text-amber-300' : 'bg-zinc-800 text-zinc-300');
+        b.textContent = label;
+        b.onclick = () => { filter = key; render(); };
+        f.appendChild(b);
+      });
+      const r = document.createElement('button');
+      r.className = 'ml-auto text-xs px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700';
+      r.textContent = 'Refresh';
+      r.onclick = () => load().catch(e => alert(e.message));
+      f.appendChild(r);
+    }
+
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function photoBox(label, src) {
+      const wrap = el('div', 'w-36 shrink-0');
+      wrap.appendChild(el('div', 'text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1', label));
+      const img = el('img', 'w-36 h-28 object-cover rounded-xl bg-zinc-800 cursor-zoom-in');
+      img.alt = label;
+      if (typeof src === 'function') {
+        // Pending "after" photos are private: fetch them with the admin key
+        src().then(u => { img.src = u; img.onclick = () => window.open(u, '_blank'); })
+             .catch(() => { img.alt = 'Photo unavailable'; });
+      } else {
+        img.src = src;
+        img.onclick = () => window.open(src, '_blank');
+      }
+      wrap.appendChild(img);
+      return wrap;
+    }
+
+    async function privateSolvedPhoto(id) {
+      const res = await fetch(`/api/photos/${id}/solved`, { headers: { 'x-admin-key': adminKey } });
+      if (!res.ok) throw new Error('No photo');
+      const u = URL.createObjectURL(await res.blob());
+      objectUrls.push(u);
+      return u;
+    }
+
+    function render() {
+      objectUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
+      renderFilters();
+      const items = reports.filter(matches);
+      const list = $('list');
+      list.textContent = '';
+      if (!items.length) {
+        list.appendChild(el('p', 'text-sm text-zinc-500 py-8 text-center', 'No reports here.'));
+        return;
+      }
+      items.forEach(r => {
+        const row = el('div', 'flex flex-wrap gap-3 rounded-2xl bg-zinc-900 border p-3 ' + (r.solvePending ? 'border-amber-500/40' : 'border-zinc-800'));
+
+        row.appendChild(photoBox('Problem', r.photo));
+        if (r.solvePending) row.appendChild(photoBox('Claimed fix (not public yet)', () => privateSolvedPhoto(r.id)));
+        else if (r.solvedPhoto) row.appendChild(photoBox('After (public)', r.solvedPhoto));
+
+        const body = el('div', 'flex-1 min-w-[200px]');
+        const statusText = r.solvePending ? 'Awaiting approval' : r.status;
+        const color = r.solvePending ? 'text-amber-400' : r.status === 'Solved' ? 'text-emerald-400' : 'text-red-400';
+        body.appendChild(el('div', 'text-[10px] font-bold uppercase tracking-wider ' + color, `${r.category} • ${statusText} • ${r.likes} upvotes`));
+        body.appendChild(el('div', 'text-sm font-bold text-white', r.title));
+        body.appendChild(el('div', 'text-xs text-zinc-400 mt-0.5', r.description));
+        if (r.solveNote) body.appendChild(el('div', 'text-xs text-amber-200 mt-1.5', 'Fix note: ' + r.solveNote));
+        const where = el('div', 'text-[11px] text-zinc-500 mt-1');
+        const link = el('a', 'underline hover:text-zinc-300', `${r.area} (${r.lat.toFixed(4)}, ${r.lng.toFixed(4)})`);
+        link.href = `https://www.google.com/maps?q=${r.lat},${r.lng}`;
+        link.target = '_blank'; link.rel = 'noopener';
+        where.append(link, ` • ${new Date(r.createdAt).toLocaleString()}`);
+        body.appendChild(where);
+        row.appendChild(body);
+
+        const actions = el('div', 'flex flex-col gap-2 shrink-0');
+        const btn = (text, cls, fn) => { const b = el('button', 'text-xs px-3 py-1.5 rounded-lg font-semibold ' + cls, text); b.onclick = fn; return b; };
+        if (r.solvePending) {
+          actions.appendChild(btn('Approve solved', 'bg-emerald-600 text-white hover:bg-emerald-500', () => decide(r, 'approve')));
+          actions.appendChild(btn('Reject photo', 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30', () => decide(r, 'reject')));
+        } else if (r.status === 'Solved') {
+          actions.appendChild(btn('Reopen', 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25', () => setStatus(r, 'Open')));
+        } else {
+          actions.appendChild(btn('Mark solved (no photo)', 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700', () => {
+            if (confirm('Mark as solved without a proof photo?')) setStatus(r, 'Solved');
+          }));
+        }
+        actions.appendChild(btn('Delete', 'bg-red-600/20 text-red-300 hover:bg-red-600/40', () => removeReport(r)));
+        row.appendChild(actions);
+
+        list.appendChild(row);
+      });
+    }
+
+    async function decide(r, decision) {
+      try {
+        await api(`/api/admin/reports/${r.id}/solve-decision`, { method: 'POST', body: JSON.stringify({ decision }) });
+        await load();
+      } catch (e) { alert(e.message); }
+    }
+
+    async function setStatus(r, status) {
+      try {
+        await api(`/api/admin/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+        await load();
+      } catch (e) { alert(e.message); }
+    }
+
+    async function removeReport(r) {
+      if (!confirm(`Delete this report permanently?\n\n${r.title}`)) return;
+      try {
+        await api(`/api/admin/reports/${r.id}`, { method: 'DELETE' });
+        await load();
+      } catch (e) { alert(e.message); }
+    }
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('loginMsg').textContent = '';
+      try { await login($('keyInput').value); } catch (err) { $('loginMsg').textContent = err.message; }
+    });
+    $('logoutBtn').onclick = () => { sessionStorage.removeItem('mana_hyd_admin_key'); location.reload(); };
+
+    if (adminKey) login(adminKey).catch(() => sessionStorage.removeItem('mana_hyd_admin_key'));
+  </script>
+</body>
+</html>
