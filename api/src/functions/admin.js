@@ -11,9 +11,9 @@ async function guard(request) {
   return null;
 }
 
-// POST /api/admin/reports/{id}/status   body: { "status": "Solved" | "Open" }
+// POST /api/manage/reports/{id}/status   body: { "status": "Solved" | "Open" }
 app.http("adminSetStatus", {
-  route: "admin/reports/{id}/status",
+  route: "manage/reports/{id}/status",
   methods: ["POST"],
   authLevel: "anonymous",
   handler: async (request, context) => {
@@ -46,9 +46,9 @@ app.http("adminSetStatus", {
   },
 });
 
-// DELETE /api/admin/reports/{id}
+// DELETE /api/manage/reports/{id}
 app.http("adminDelete", {
-  route: "admin/reports/{id}",
+  route: "manage/reports/{id}",
   methods: ["DELETE"],
   authLevel: "anonymous",
   handler: async (request, context) => {
@@ -69,9 +69,9 @@ app.http("adminDelete", {
   },
 });
 
-// GET /api/admin/check : lets the admin page test the key
+// GET /api/manage/check : lets the admin page test the key
 app.http("adminCheck", {
-  route: "admin/check",
+  route: "manage/check",
   methods: ["GET"],
   authLevel: "anonymous",
   handler: async (request, context) => {
@@ -87,9 +87,9 @@ app.http("adminCheck", {
   },
 });
 
-// GET /api/admin/reports : full list for the admin page (includes pending notes)
+// GET /api/manage/reports : full list for the admin page (includes pending notes)
 app.http("adminList", {
-  route: "admin/reports",
+  route: "manage/reports",
   methods: ["GET"],
   authLevel: "anonymous",
   handler: async (request, context) => {
@@ -112,9 +112,9 @@ app.http("adminList", {
   },
 });
 
-// POST /api/admin/reports/{id}/solve-decision   body: { "decision": "approve" | "reject" }
+// POST /api/manage/reports/{id}/solve-decision   body: { "decision": "approve" | "reject" }
 app.http("adminSolveDecision", {
-  route: "admin/reports/{id}/solve-decision",
+  route: "manage/reports/{id}/solve-decision",
   methods: ["POST"],
   authLevel: "anonymous",
   handler: async (request, context) => {
