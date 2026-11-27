@@ -54,7 +54,7 @@
     async function login(key) {
       adminKey = key;
       try {
-        await api('/api/admin/check');
+        await api('/api/manage/check');
       } catch (e) {
         adminKey = '';
         throw e;
@@ -67,7 +67,7 @@
     }
 
     async function load() {
-      reports = await api('/api/admin/reports');
+      reports = await api('/api/manage/reports');
       if (filter === null) filter = reports.some(r => r.solvePending) ? 'Pending' : 'Open';
       render();
     }
@@ -184,14 +184,14 @@
 
     async function decide(r, decision) {
       try {
-        await api(`/api/admin/reports/${r.id}/solve-decision`, { method: 'POST', body: JSON.stringify({ decision }) });
+        await api(`/api/manage/reports/${r.id}/solve-decision`, { method: 'POST', body: JSON.stringify({ decision }) });
         await load();
       } catch (e) { alert(e.message); }
     }
 
     async function setStatus(r, status) {
       try {
-        await api(`/api/admin/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+        await api(`/api/manage/reports/${r.id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
         await load();
       } catch (e) { alert(e.message); }
     }
@@ -199,7 +199,7 @@
     async function removeReport(r) {
       if (!confirm(`Delete this report permanently?\n\n${r.title}`)) return;
       try {
-        await api(`/api/admin/reports/${r.id}`, { method: 'DELETE' });
+        await api(`/api/manage/reports/${r.id}`, { method: 'DELETE' });
         await load();
       } catch (e) { alert(e.message); }
     }
