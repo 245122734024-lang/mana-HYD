@@ -21,7 +21,10 @@
     #reportDrawer .drawer-form { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
     #collapseDrawerBtn.is-collapsed svg { transform: rotate(180deg); }
     @media (max-width: 639px) {
-      #toast { left: 0.75rem !important; right: 0.75rem !important; max-width: none !important; bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important; }
+      /* Bottom row: Report button (left) and GPS button (right). Legend sits above the Report button. */
+      #mobileGpsBtn { position: fixed !important; right: 1rem; bottom: calc(1rem + 2px + env(safe-area-inset-bottom, 0px)); }
+      #heatLegend { position: fixed !important; left: 1rem; bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)); }
+      #toast { left: 0.75rem !important; right: 0.75rem !important; max-width: none !important; bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)) !important; }
     }
     @media (max-width: 639px) {
       #reportDrawer {
@@ -260,8 +263,8 @@
           </div>
 
           <!-- Bottom-Left Heat Intensity Legend -->
-          <div class="absolute bottom-5 max-sm:bottom-24 left-4 z-[400] bg-[#18181b]/90 backdrop-blur-md border border-zinc-700/80 rounded-xl px-3.5 py-2.5 shadow-xl pointer-events-auto max-w-[230px]">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Red Heat Intensity</p>
+          <div id="heatLegend" class="absolute bottom-5 left-4 z-[400] bg-[#18181b]/90 backdrop-blur-md border border-zinc-700/80 rounded-xl px-3.5 py-2.5 max-sm:px-2.5 max-sm:py-1.5 shadow-xl pointer-events-auto max-w-[230px]">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5 max-sm:mb-1">Red Heat Intensity</p>
             <div class="flex items-center gap-3 text-[11px] text-zinc-300">
               <span class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-red-500/80 ring-2 ring-red-500/30"></span>Low
@@ -273,11 +276,11 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Solved
               </span>
             </div>
-            <p class="text-[10px] text-zinc-400 mt-1 leading-snug">More reports or upvotes in an area deepen &amp; expand the red glow.</p>
+            <p class="max-sm:hidden text-[10px] text-zinc-400 mt-1 leading-snug">More reports or upvotes in an area deepen &amp; expand the red glow.</p>
           </div>
 
           <!-- Mobile Floating GPS Button -->
-          <button id="mobileGpsBtn" class="sm:hidden absolute bottom-20 right-3 z-[400] p-3 rounded-full bg-[#18181b] border border-zinc-700 text-red-400 shadow-xl" aria-label="Use my GPS">
+          <button id="mobileGpsBtn" class="sm:hidden absolute z-[400] p-3.5 rounded-full bg-[#18181b] border border-zinc-700 text-red-400 shadow-xl" aria-label="Use my GPS">
             <i data-lucide="crosshair" class="w-5 h-5"></i>
           </button>
         </main>
@@ -445,7 +448,7 @@
   </div>
 
   <!-- Phone only: big Report button at the bottom, easy to reach with a thumb -->
-  <button id="mobileReportBtn" type="button" class="sm:hidden fixed left-4 right-4 z-[450] flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-red-600 active:bg-red-700 text-white text-base font-bold shadow-2xl shadow-red-900/60" style="bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+  <button id="mobileReportBtn" type="button" class="sm:hidden fixed left-4 z-[450] inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-red-600 active:bg-red-700 text-white text-base font-bold shadow-2xl shadow-red-900/60" style="bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
     <i data-lucide="plus-circle" class="w-5 h-5"></i>
     <span>Report an Issue</span>
   </button>
