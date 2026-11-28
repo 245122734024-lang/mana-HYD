@@ -16,6 +16,26 @@
       color: #f8fafc;
       overflow: hidden;
     }
+
+    /* Mobile: the report form becomes a bottom sheet so the map stays visible above it */
+    #reportDrawer .drawer-form { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
+    #collapseDrawerBtn.is-collapsed svg { transform: rotate(180deg); }
+    @media (max-width: 639px) {
+      #toast { left: 0.75rem !important; right: 0.75rem !important; max-width: none !important; bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important; }
+    }
+    @media (max-width: 639px) {
+      #reportDrawer {
+        top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+        width: 100% !important;
+        height: 56vh; height: 56dvh;
+        border-left: 0 !important;
+        border-top: 1px solid #3f3f46;
+        border-radius: 18px 18px 0 0;
+        transform: translateY(100%) !important;
+      }
+      #reportDrawer.drawer-open { transform: translateY(0) !important; }
+      #reportDrawer.drawer-peek { transform: translateY(calc(100% - 78px)) !important; }
+    }
     /* Custom dark scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #18181b; }
@@ -75,10 +95,10 @@
   <div class="flex flex-1 min-h-0 overflow-hidden relative">
 
     <!-- Mobile Sidebar Backdrop -->
-    <div id="mobileSidebarBackdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden"></div>
+    <div id="mobileSidebarBackdrop" class="fixed inset-0 bg-black/60 z-[500] hidden lg:hidden"></div>
 
     <!-- Left Navigation Sidebar -->
-    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#18181b] border-r border-zinc-800/90 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-[510] w-64 bg-[#18181b] border-r border-zinc-800/90 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
       <!-- Brand Header -->
       <div class="h-16 px-5 flex items-center justify-between border-b border-zinc-800/80">
         <div class="flex items-center gap-3">
@@ -187,7 +207,7 @@
             <button data-cat="Waste Management" class="cat-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition-colors">Waste</button>
           </div>
 
-          <button id="openReportDrawerBtn" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-900/40 transition-all shrink-0">
+          <button id="openReportDrawerBtn" class="max-sm:hidden inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 active:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-900/40 transition-all shrink-0">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>Report Here</span>
           </button>
@@ -224,7 +244,7 @@
           </div>
 
           <!-- Scrollable Panel Body -->
-          <div id="splitPanelBody" class="flex-1 overflow-y-auto p-4 space-y-3.5">
+          <div id="splitPanelBody" class="flex-1 overflow-y-auto p-4 max-sm:pb-28 space-y-3.5">
             <!-- Dynamically populated -->
           </div>
         </section>
@@ -240,7 +260,7 @@
           </div>
 
           <!-- Bottom-Left Heat Intensity Legend -->
-          <div class="absolute bottom-5 left-4 z-[400] bg-[#18181b]/90 backdrop-blur-md border border-zinc-700/80 rounded-xl px-3.5 py-2.5 shadow-xl pointer-events-auto max-w-[230px]">
+          <div class="absolute bottom-5 max-sm:bottom-24 left-4 z-[400] bg-[#18181b]/90 backdrop-blur-md border border-zinc-700/80 rounded-xl px-3.5 py-2.5 shadow-xl pointer-events-auto max-w-[230px]">
             <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Red Heat Intensity</p>
             <div class="flex items-center gap-3 text-[11px] text-zinc-300">
               <span class="flex items-center gap-1.5">
@@ -264,17 +284,25 @@
 
         <!-- Right Slide-Over Drawer: + Report Here -->
         <aside id="reportDrawer" class="fixed md:absolute top-16 md:top-0 right-0 bottom-0 w-full sm:w-[370px] bg-[#18181b]/95 backdrop-blur-xl border-l border-zinc-700/90 z-[600] transform translate-x-full transition-transform duration-200 flex flex-col shadow-2xl">
-          <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between shrink-0">
-            <div>
-              <h2 class="text-base font-bold text-white">Report an Issue</h2>
-              <p class="text-xs text-zinc-400">No sign-in required • Instant red pin</p>
+          <div id="drawerHeader" class="px-5 pt-2 pb-3 sm:py-4 border-b border-zinc-800 shrink-0">
+            <div class="sm:hidden flex justify-center pb-2"><span class="w-10 h-1 rounded-full bg-zinc-600"></span></div>
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-bold text-white">Report an Issue</h2>
+                <p id="drawerSubtitle" class="text-xs text-zinc-400">No sign-in required • Instant red pin</p>
+              </div>
+              <div class="flex items-center gap-1">
+                <button id="collapseDrawerBtn" type="button" class="sm:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800" aria-label="Show or hide the form to see the map">
+                  <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                </button>
+                <button id="closeReportDrawerBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800" aria-label="Close report form">
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+              </div>
             </div>
-            <button id="closeReportDrawerBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800" aria-label="Close report form">
-              <i data-lucide="x" class="w-5 h-5"></i>
-            </button>
           </div>
 
-          <form id="reportForm" class="flex-1 overflow-y-auto p-5 space-y-4">
+          <form id="reportForm" class="drawer-form flex-1 overflow-y-auto p-5 space-y-4">
             <!-- GPS / Location Box -->
             <div class="rounded-xl bg-zinc-900 border border-zinc-700/80 p-3.5 space-y-2.5">
               <div class="flex items-center justify-between">
@@ -332,11 +360,19 @@
             <!-- Photo Upload -->
             <div>
               <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Photo (Mandatory)</label>
-              <label for="issuePhotoInput" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/70 hover:border-red-500/70 cursor-pointer transition-colors">
-                <i data-lucide="camera" class="w-5 h-5 text-zinc-400"></i>
-                <span id="photoUploadLabel" class="text-xs text-zinc-400">Tap to attach photo from camera or gallery</span>
-                <input id="issuePhotoInput" type="file" accept="image/*" class="hidden" />
-              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label for="issueCameraInput" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-zinc-600 bg-zinc-900/70 hover:border-red-500/70 active:border-red-500 cursor-pointer transition-colors">
+                  <i data-lucide="camera" class="w-5 h-5 text-red-400"></i>
+                  <span class="text-xs font-semibold text-zinc-200">Take Photo</span>
+                </label>
+                <label for="issuePhotoInput" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-zinc-600 bg-zinc-900/70 hover:border-red-500/70 active:border-red-500 cursor-pointer transition-colors">
+                  <i data-lucide="image" class="w-5 h-5 text-zinc-300"></i>
+                  <span class="text-xs font-semibold text-zinc-200">From Gallery</span>
+                </label>
+              </div>
+              <p id="photoUploadLabel" class="text-[11px] text-zinc-500 mt-1.5">No photo selected yet</p>
+              <input id="issueCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              <input id="issuePhotoInput" type="file" accept="image/*" class="hidden" />
               <div id="photoPreviewWrap" class="hidden mt-2 relative rounded-xl overflow-hidden border border-zinc-700">
                 <img id="photoPreviewImg" src="" alt="Uploaded issue preview" class="w-full h-32 object-cover" />
                 <button type="button" id="clearPhotoBtn" class="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-red-600">
@@ -382,11 +418,19 @@
       <div class="p-5 space-y-4">
         <div>
           <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Photo of the solved issue (Mandatory)</label>
-          <label for="solvePhotoInput" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/70 hover:border-emerald-500/70 cursor-pointer transition-colors">
-            <i data-lucide="camera" class="w-5 h-5 text-zinc-400"></i>
-            <span id="solvePhotoLabel" class="text-xs text-zinc-400">Tap to attach photo from camera or gallery</span>
-            <input id="solvePhotoInput" type="file" accept="image/*" class="hidden" />
-          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label for="solveCameraInput" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-zinc-600 bg-zinc-900/70 hover:border-emerald-500/70 active:border-emerald-500 cursor-pointer transition-colors">
+              <i data-lucide="camera" class="w-5 h-5 text-emerald-400"></i>
+              <span class="text-xs font-semibold text-zinc-200">Take Photo</span>
+            </label>
+            <label for="solvePhotoInput" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border border-dashed border-zinc-600 bg-zinc-900/70 hover:border-emerald-500/70 active:border-emerald-500 cursor-pointer transition-colors">
+              <i data-lucide="image" class="w-5 h-5 text-zinc-300"></i>
+              <span class="text-xs font-semibold text-zinc-200">From Gallery</span>
+            </label>
+          </div>
+          <p id="solvePhotoLabel" class="text-[11px] text-zinc-500 mt-1.5">No photo selected yet</p>
+          <input id="solveCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="solvePhotoInput" type="file" accept="image/*" class="hidden" />
           <div id="solvePreviewWrap" class="hidden mt-2 rounded-xl overflow-hidden border border-zinc-700">
             <img id="solvePreviewImg" src="" alt="Solved issue preview" class="w-full h-40 object-cover" />
           </div>
@@ -399,6 +443,12 @@
       </div>
     </div>
   </div>
+
+  <!-- Phone only: big Report button at the bottom, easy to reach with a thumb -->
+  <button id="mobileReportBtn" type="button" class="sm:hidden fixed left-4 right-4 z-[450] flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-red-600 active:bg-red-700 text-white text-base font-bold shadow-2xl shadow-red-900/60" style="bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+    <span>Report an Issue</span>
+  </button>
 
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-[900] max-w-sm px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs sm:text-sm font-medium shadow-2xl transform translate-y-20 opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2.5">
@@ -670,10 +720,11 @@
       markerLayer = L.layerGroup().addTo(map);
 
       map.on('click', (e) => {
-        if (!state.pickingLocation) return;
+        if (!state.pickingLocation && !drawerOpen) return;
         const { lat, lng } = e.latlng;
-        setFormLocation(lat, lng, true);
         setPickingMode(false);
+        setDrawerPeek(false);
+        setFormLocation(lat, lng, true);
         showToast(`Pin moved to ${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`);
       });
     }
@@ -1107,17 +1158,55 @@
     // =========================================================================
     // 6. REPORT DRAWER & LIVE GPS LOGIC
     // =========================================================================
+    let drawerOpen = false;
+    const isMobileLayout = () => window.matchMedia('(max-width: 639px)').matches;
+
+    // Phone only: the form slides down to a thin bar so the whole map is visible for placing the pin
+    function setDrawerPeek(peek) {
+      const el = document.getElementById('reportDrawer');
+      if (!isMobileLayout()) return;
+      el.classList.toggle('drawer-peek', peek);
+      el.classList.toggle('drawer-open', !peek);
+      document.getElementById('collapseDrawerBtn').classList.toggle('is-collapsed', peek);
+      document.getElementById('drawerSubtitle').textContent = peek
+        ? 'Tap the map to place the pin, then tap here'
+        : 'No sign-in required • Instant red pin';
+    }
+
     function openReportDrawer() {
-      document.getElementById('reportDrawer').classList.remove('translate-x-full');
+      const el = document.getElementById('reportDrawer');
+      el.classList.remove('translate-x-full');
+      el.classList.add('drawer-open');
+      el.classList.remove('drawer-peek');
+      drawerOpen = true;
+      document.getElementById('mobileReportBtn').classList.add('hidden');
+      document.getElementById('collapseDrawerBtn').classList.remove('is-collapsed');
       setFormLocation(state.formLat, state.formLng, false);
     }
 
     function closeReportDrawer() {
-      document.getElementById('reportDrawer').classList.add('translate-x-full');
+      const el = document.getElementById('reportDrawer');
+      el.classList.add('translate-x-full');
+      el.classList.remove('drawer-open', 'drawer-peek');
+      drawerOpen = false;
+      document.getElementById('mobileReportBtn').classList.remove('hidden');
+      document.getElementById('drawerSubtitle').textContent = 'No sign-in required • Instant red pin';
       setPickingMode(false);
       if (draftPinMarker && map) {
         map.removeLayer(draftPinMarker);
         draftPinMarker = null;
+      }
+    }
+
+    // Moves the map so the pin sits in the visible part (above the sheet on phones)
+    function flyToVisible(lat, lng, zoom) {
+      const el = document.getElementById('reportDrawer');
+      if (isMobileLayout() && drawerOpen && el.classList.contains('drawer-open')) {
+        const shift = el.getBoundingClientRect().height / 2;
+        const p = map.project([lat, lng], zoom).add([0, shift]);
+        map.flyTo(map.unproject(p, zoom), zoom, { duration: 0.6 });
+      } else {
+        map.flyTo([lat, lng], zoom, { duration: 0.6 });
       }
     }
 
@@ -1153,7 +1242,7 @@
           fillColor: '#ef4444',
           fillOpacity: 1
         }).addTo(map);
-        map.flyTo([lat, lng], 14, { duration: 0.6 });
+        flyToVisible(lat, lng, 14);
       }
     }
 
@@ -1202,9 +1291,10 @@
       solveTargetId = id;
       solvePhotoDataUrl = '';
       document.getElementById('solvePhotoInput').value = '';
+      document.getElementById('solveCameraInput').value = '';
       document.getElementById('solveNote').value = '';
       document.getElementById('solvePreviewWrap').classList.add('hidden');
-      document.getElementById('solvePhotoLabel').textContent = 'Tap to attach photo from camera or gallery';
+      document.getElementById('solvePhotoLabel').textContent = 'No photo selected yet';
       document.getElementById('solveModal').classList.remove('hidden');
     }
 
@@ -1322,11 +1412,27 @@
 
       // Report Drawer
       document.getElementById('openReportDrawerBtn').addEventListener('click', openReportDrawer);
+      document.getElementById('mobileReportBtn').addEventListener('click', openReportDrawer);
       document.getElementById('closeReportDrawerBtn').addEventListener('click', closeReportDrawer);
 
       document.getElementById('pickOnMapBtn').addEventListener('click', () => {
         setPickingMode(true);
-        showToast('Tap any spot on the dark map to drop your pin.');
+        setDrawerPeek(true);
+        showToast('Tap any spot on the map to drop your pin.');
+      });
+
+      // Phone: hide / show the form to reach the map
+      document.getElementById('collapseDrawerBtn').addEventListener('click', () => {
+        const peeked = document.getElementById('reportDrawer').classList.contains('drawer-peek');
+        setDrawerPeek(!peeked);
+        if (peeked) setPickingMode(false);
+      });
+      document.getElementById('drawerHeader').addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        if (document.getElementById('reportDrawer').classList.contains('drawer-peek')) {
+          setDrawerPeek(false);
+          setPickingMode(false);
+        }
       });
 
       document.getElementById('areaSelect').addEventListener('change', (e) => {
@@ -1352,26 +1458,31 @@
         });
       });
 
-      // Mandatory photo upload
-      document.getElementById('issuePhotoInput').addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+      // Mandatory photo: camera or gallery (both feed the same handler)
+      async function handleIssuePhoto(file) {
         try {
           state.formPhotoDataUrl = await resizeImageToDataUrl(file, 1000, 0.8);
           document.getElementById('photoPreviewImg').src = state.formPhotoDataUrl;
           document.getElementById('photoPreviewWrap').classList.remove('hidden');
-          document.getElementById('photoUploadLabel').textContent = file.name;
+          document.getElementById('photoUploadLabel').textContent = 'Photo attached ✓';
         } catch (err) {
           state.formPhotoDataUrl = '';
           showToast('That photo could not be read. Please try a different one.');
         }
+      }
+      ['issueCameraInput', 'issuePhotoInput'].forEach(id => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) handleIssuePhoto(file);
+        });
       });
 
       document.getElementById('clearPhotoBtn').addEventListener('click', () => {
         state.formPhotoDataUrl = '';
         document.getElementById('issuePhotoInput').value = '';
+        document.getElementById('issueCameraInput').value = '';
         document.getElementById('photoPreviewWrap').classList.add('hidden');
-        document.getElementById('photoUploadLabel').textContent = 'Tap to attach photo from camera or gallery';
+        document.getElementById('photoUploadLabel').textContent = 'No photo selected yet';
       });
 
       // "Mark as Solved" modal
@@ -1380,18 +1491,22 @@
         if (e.target.id === 'solveModal') closeSolveModal();
       });
       document.getElementById('solveSubmitBtn').addEventListener('click', submitSolveRequest);
-      document.getElementById('solvePhotoInput').addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+      async function handleSolvePhoto(file) {
         try {
           solvePhotoDataUrl = await resizeImageToDataUrl(file, 1000, 0.8);
           document.getElementById('solvePreviewImg').src = solvePhotoDataUrl;
           document.getElementById('solvePreviewWrap').classList.remove('hidden');
-          document.getElementById('solvePhotoLabel').textContent = file.name;
+          document.getElementById('solvePhotoLabel').textContent = 'Photo attached ✓';
         } catch (err) {
           solvePhotoDataUrl = '';
           showToast('That photo could not be read. Please try a different one.');
         }
+      }
+      ['solveCameraInput', 'solvePhotoInput'].forEach(id => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) handleSolvePhoto(file);
+        });
       });
 
       // Form submit
@@ -1449,8 +1564,9 @@
           document.getElementById('issueDesc').value = '';
           state.formPhotoDataUrl = '';
           document.getElementById('issuePhotoInput').value = '';
+          document.getElementById('issueCameraInput').value = '';
           document.getElementById('photoPreviewWrap').classList.add('hidden');
-          document.getElementById('photoUploadLabel').textContent = 'Tap to attach photo from camera or gallery';
+          document.getElementById('photoUploadLabel').textContent = 'No photo selected yet';
 
           closeReportDrawer();
           map.flyTo([newReport.lat, newReport.lng], 14, { duration: 0.7 });
