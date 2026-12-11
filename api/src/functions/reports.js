@@ -29,6 +29,18 @@ app.http("listReports", {
   },
 });
 
+// ---------- GET /api/boundaries : outlines used by the website for location checks ----------
+app.http("getBoundaries", {
+  route: "boundaries",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async () => ({
+    status: 200,
+    jsonBody: S.BOUNDARIES,
+    headers: { "Cache-Control": "public, max-age=86400" },
+  }),
+});
+
 // ---------- POST /api/reports : create a report ----------
 app.http("createReport", {
   route: "reports",
@@ -49,7 +61,7 @@ app.http("createReport", {
 
       const title = S.cleanText(b.title, 80);
       const description = S.cleanText(b.description, 240) || "Citizen-reported civic issue.";
-      const area = S.cleanText(b.area, 60);
+      let area = S.cleanText(b.area, 60);
       const category = b.category;
       const lat = Number(b.lat);
       const lng = Number(b.lng);
@@ -57,10 +69,13 @@ app.http("createReport", {
       if (!title) return json(400, { error: "Please enter the main problem." });
       if (!S.CATEGORIES.includes(category)) return json(400, { error: "Invalid category." });
       if (!/^[\p{L}\p{N} .,'()\-]{1,60}$/u.test(area)) return json(400, { error: "Invalid area." });
-      // Rough bounding box around Telangana
-      if (!(lat > 15.5 && lat < 19.95 && lng > 77.0 && lng < 81.9)) {
+      // Real Telangana outline (not just a box), and Hyderabad check
+      const where = S.locate(lat, lng);
+      if (where === "outside") {
         return json(400, { error: "Location must be inside Telangana." });
       }
+      if (where === "telangana") area = S.OUTSIDE_HYD; // pinned in Telangana but not in Hyderabad
+      else if (area === S.OUTSIDE_HYD) return json(400, { error: "Please choose an area in Hyderabad." });
       if (!S.isValidDeviceId(b.deviceId)) return json(400, { error: "Invalid device." });
       const photo = S.parsePhoto(b.photo);
       if (!photo) return json(400, { error: "A valid photo (JPEG/PNG/WebP, under 1.5 MB) is required." });
