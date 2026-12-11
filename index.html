@@ -331,6 +331,7 @@
                   <option value="Gachibowli">Gachibowli (Serilingampally Zone)</option>
                   <option value="Secunderabad">Secunderabad (Secunderabad Zone)</option>
                   <option value="Charminar">Charminar (Charminar Zone)</option>
+                  <option value="Outside Hyderabad" disabled>Outside Hyderabad (pinned on map)</option>
                 </select>
               </div>
             </div>
@@ -616,6 +617,41 @@
     // =========================================================================
     // 3. HELPERS (AREA MATCHING, HEAT INTENSITY, TIME, TOAST, CLIPBOARD)
     // =========================================================================
+    // ---- Location rules (Step A): Telangana border + Hyderabad area ----
+    const OUTSIDE_HYD = 'Outside Hyderabad';
+    const OUTSIDE_INFO = {
+      lat: 17.4, lng: 78.5,
+      ward: 'Outside Hyderabad',
+      zone: 'Outside Hyderabad',
+      municipality: 'Inside Telangana, outside the Hyderabad area',
+      officials: []
+    };
+    let BOUNDARIES = null; // loaded from /api/boundaries
+
+    async function loadBoundaries() {
+      try {
+        const res = await fetch('/api/boundaries');
+        if (res.ok) BOUNDARIES = await res.json();
+      } catch (e) { /* the server still checks every report */ }
+    }
+    function inRing(lng, lat, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+        if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }
+    // Returns 'outside' (not Telangana), 'telangana' (Telangana but not Hyderabad), 'hyderabad', or 'unknown' (outlines not loaded yet)
+    function locatePoint(lat, lng) {
+      if (!BOUNDARIES) return 'unknown';
+      if (!BOUNDARIES.telangana.some(r => inRing(lng, lat, r))) return 'outside';
+      return BOUNDARIES.hyderabad.some(r => inRing(lng, lat, r)) ? 'hyderabad' : 'telangana';
+    }
+    function getAreaInfo(name) {
+      return AREAS[name] || (name === OUTSIDE_HYD ? OUTSIDE_INFO : AREAS['Banjara Hills']);
+    }
+
     function findNearestArea(lat, lng) {
       let bestName = 'Banjara Hills';
       let minDist = Infinity;
@@ -629,8 +665,15 @@
       return bestName;
     }
 
-    function getAreaIntensity(areaName) {
-      const openInArea = state.reports.filter(r => r.area === areaName && r.status === 'Open');
+    function getAreaIntensity(areaName, report) {
+      let openInArea;
+      if (areaName === OUTSIDE_HYD && report) {
+        // "Outside Hyderabad" covers the whole state, so only count reports within ~5 km
+        openInArea = state.reports.filter(r => r.area === OUTSIDE_HYD && r.status === 'Open' &&
+          Math.hypot(r.lat - report.lat, (r.lng - report.lng) * 0.95) < 0.045);
+      } else {
+        openInArea = state.reports.filter(r => r.area === areaName && r.status === 'Open');
+      }
       const count = openInArea.length;
       const totalLikes = openInArea.reduce((sum, r) => sum + (r.likes || 0), 0);
       // Score rises with both repeat reports in the same area AND upvotes/likes
@@ -725,10 +768,16 @@
       map.on('click', (e) => {
         if (!state.pickingLocation && !drawerOpen) return;
         const { lat, lng } = e.latlng;
+        if (locatePoint(lat, lng) === 'outside') {
+          showToast('That spot is outside Telangana. Please tap a place inside Telangana.');
+          return;
+        }
         setPickingMode(false);
         setDrawerPeek(false);
         setFormLocation(lat, lng, true);
-        showToast(`Pin moved to ${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`);
+        showToast(locatePoint(lat, lng) === 'telangana'
+          ? 'Pin placed outside Hyderabad (inside Telangana).'
+          : `Pin moved to ${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`);
       });
     }
 
@@ -744,7 +793,7 @@
 
       filtered.forEach(report => {
         const isSolved = report.status === 'Solved';
-        const areaInfo = AREAS[report.area] || AREAS['Banjara Hills'];
+        const areaInfo = getAreaInfo(report.area);
 
         if (isSolved) {
           const solvedDot = L.circleMarker([report.lat, report.lng], {
@@ -760,7 +809,7 @@
         }
 
         // Dynamic Red Heat Scaling based on area report density + likes
-        const { count, totalLikes, score } = getAreaIntensity(report.area);
+        const { count, totalLikes, score } = getAreaIntensity(report.area, report);
         const normalized = Math.min(1, score / 35); // 0..1 intensity
         const haloRadiusMeters = 450 + normalized * 1150;
         const haloOpacity = 0.14 + normalized * 0.28;
@@ -909,8 +958,8 @@
       if (state.selectedReportId) {
         const report = state.reports.find(r => r.id === state.selectedReportId);
         if (report) {
-          const areaInfo = AREAS[report.area] || AREAS['Banjara Hills'];
-          const { count, totalLikes } = getAreaIntensity(report.area);
+          const areaInfo = getAreaInfo(report.area);
+          const { count, totalLikes } = getAreaIntensity(report.area, report);
           backBtn.classList.remove('hidden');
           filterBar.classList.add('hidden');
           titleEl.textContent = report.title;
@@ -988,7 +1037,7 @@
               <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 space-y-2.5">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-red-400">GHMC Officials for ${escapeHtml(report.area)}</h3>
                 <div class="space-y-2">
-                  ${areaInfo.officials.map(off => `
+                  ${!areaInfo.officials.length ? '<p class="text-[11px] text-zinc-400">This spot is outside the Hyderabad area, so no GHMC officials are listed for it.</p>' : ''}${areaInfo.officials.map(off => `
                     <div class="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800 flex items-center justify-between gap-3">
                       <div class="min-w-0">
                         <p class="text-xs font-bold text-white truncate">${escapeHtml(off.role)}</p>
@@ -1047,8 +1096,8 @@
       }
 
       body.innerHTML = items.map(report => {
-        const areaInfo = AREAS[report.area] || AREAS['Banjara Hills'];
-        const primaryOfficial = areaInfo.officials[0];
+        const areaInfo = getAreaInfo(report.area);
+        const primaryOfficial = areaInfo.officials[0] || null;
         return `
           <article data-open-id="${report.id}" class="report-card group rounded-2xl bg-zinc-900/95 border border-zinc-800 hover:border-red-500/50 overflow-hidden cursor-pointer transition-all shadow-md hover:shadow-red-950/30">
             <div class="flex flex-col sm:flex-row">
@@ -1072,7 +1121,7 @@
                 <div class="mt-3 pt-2.5 border-t border-zinc-800/90 flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <span class="block text-[11px] font-semibold text-zinc-200 truncate">${escapeHtml(report.area)} • ${escapeHtml(areaInfo.zone.replace(' (GHMC)', ''))}</span>
-                    <span class="block text-[10px] text-red-400 truncate">GHMC: ${escapeHtml(primaryOfficial.phone)}</span>
+                    ${primaryOfficial ? `<span class="block text-[10px] text-red-400 truncate">GHMC: ${escapeHtml(primaryOfficial.phone)}</span>` : ''}
                   </div>
                   <button data-like-id="${report.id}" class="like-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 ${report.likedByMe ? 'bg-red-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-red-300'}">
                     <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
@@ -1228,11 +1277,12 @@
     function setFormLocation(lat, lng, showDraftPin) {
       state.formLat = lat;
       state.formLng = lng;
-      const nearest = findNearestArea(lat, lng);
+      const where = locatePoint(lat, lng);
+      const nearest = where === 'telangana' ? OUTSIDE_HYD : findNearestArea(lat, lng);
       state.formArea = nearest;
 
       const areaSelect = document.getElementById('areaSelect');
-      if (areaSelect && AREAS[nearest]) areaSelect.value = nearest;
+      if (areaSelect && (AREAS[nearest] || nearest === OUTSIDE_HYD)) areaSelect.value = nearest;
 
       document.getElementById('drawerCoordsText').textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E • ${nearest}`;
 
@@ -1259,7 +1309,13 @@
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
-          const nearest = findNearestArea(latitude, longitude);
+          const where = locatePoint(latitude, longitude);
+          if (where === 'outside') {
+            statusEl.textContent = 'GPS: outside Telangana';
+            showToast('Your GPS location is outside Telangana. Reports can only be made inside Telangana — tap the map to choose a place.');
+            return;
+          }
+          const nearest = where === 'telangana' ? OUTSIDE_HYD : findNearestArea(latitude, longitude);
           statusEl.textContent = `GPS: ${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E`;
           document.getElementById('drawerGpsBadge').textContent = 'GPS Locked';
 
@@ -1274,7 +1330,7 @@
 
           map.flyTo([latitude, longitude], 14, { duration: 0.8 });
           if (updateFormToo) setFormLocation(latitude, longitude, true);
-          showToast(`GPS locked near ${nearest}!`);
+          showToast(where === 'telangana' ? 'GPS locked — you are outside Hyderabad (inside Telangana).' : `GPS locked near ${nearest}!`);
         },
         () => {
           statusEl.textContent = 'Hyderabad, Telangana';
@@ -1596,7 +1652,7 @@
       updateCounts();
       updateNavUI();
       lucide.createIcons();
-      await loadReports();
+      await Promise.all([loadReports(), loadBoundaries()]);
       updateCounts();
       renderMapMarkers();
       if (state.activeView !== 'map') renderSplitPanel();
