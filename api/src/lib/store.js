@@ -4,6 +4,7 @@ const { TableClient } = require("@azure/data-tables");
 const { BlobServiceClient } = require("@azure/storage-blob");
 
 const CONN = process.env.STORAGE_CONNECTION_STRING;
+const BOUNDARIES = require("./boundaries.json"); // Telangana + Hyderabad outlines (approximate, Step A)
 
 const CATEGORIES = ["Garbage", "Pothole", "Waste Management"];
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
@@ -71,6 +72,25 @@ async function recordAction(key) {
     rowKey: new Date().toISOString() + "_" + crypto.randomBytes(3).toString("hex"),
   });
 }
+
+// ---------- Location checks (point-in-polygon) ----------
+function inRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inAny(lng, lat, rings) { return rings.some((r) => inRing(lng, lat, r)); }
+
+// Returns "outside" (not in Telangana), "telangana" (in Telangana, outside Hyderabad) or "hyderabad".
+function locate(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "outside";
+  if (!inAny(lng, lat, BOUNDARIES.telangana)) return "outside";
+  return inAny(lng, lat, BOUNDARIES.hyderabad) ? "hyderabad" : "telangana";
+}
+const OUTSIDE_HYD = "Outside Hyderabad";
 
 function cleanText(s, max) {
   return String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -142,5 +162,6 @@ async function checkAdmin(request) {
 module.exports = {
   CATEGORIES, REPORTS_PER_HOUR, VOTES_PER_HOUR, ADMIN_FAILS_PER_HOUR, SOLVES_PER_HOUR,
   init, getTable, getContainer, clientIpHash, countRecent, recordAction,
+  BOUNDARIES, locate, OUTSIDE_HYD,
   cleanText, isValidDeviceId, isValidReportId, parsePhoto, toPublicReport, toAdminReport, isAdmin, checkAdmin,
 };
