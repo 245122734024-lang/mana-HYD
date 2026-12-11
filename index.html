@@ -455,6 +455,21 @@
   </button>
 
   <!-- Toast Notification -->
+  <!-- Location help note: shown when GPS cannot be read -->
+  <div id="gpsHelp" class="hidden fixed left-3 right-3 sm:left-auto sm:right-5 sm:w-96 z-[950] rounded-2xl bg-zinc-900 border border-amber-500/60 shadow-2xl p-4" style="top: calc(0.75rem + env(safe-area-inset-top, 0px));" role="alert">
+    <div class="flex items-start gap-3">
+      <i data-lucide="map-pin-off" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-bold text-white">Turn on your phone’s Location</p>
+        <p id="gpsHelpSteps" class="text-xs text-zinc-300 mt-1 leading-relaxed"></p>
+        <div class="flex gap-2 mt-3">
+          <button type="button" id="gpsHelpRetry" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">Try again</button>
+          <button type="button" id="gpsHelpClose" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold border border-zinc-700">Use the map instead</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-5 right-5 z-[900] max-w-sm px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs sm:text-sm font-medium shadow-2xl transform translate-y-20 opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2.5">
     <i data-lucide="info" class="w-4 h-4 text-red-400 shrink-0"></i>
     <span id="toastMessage">Ready</span>
@@ -1299,6 +1314,32 @@
       }
     }
 
+    // ---- Location help note ----
+    let gpsRetryWithForm = false;
+    function showGpsHelp(errCode, updateFormToo) {
+      const ua = navigator.userAgent || '';
+      const isIphone = /iPhone|iPad|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
+      let steps;
+      if (errCode === 1) {
+        // Browser permission was refused
+        steps = isIphone
+          ? 'Tap “aA” in the address bar → Website Settings → Location → Allow. Also check Settings → Privacy & Security → Location Services is On.'
+          : 'Tap the lock icon next to the website name → Permissions → Location → Allow. Also swipe down from the top of your screen and make sure Location is On.';
+      } else if (isIphone) {
+        steps = 'Open Settings → Privacy & Security → Location Services and switch it On (then Safari Websites → While Using the App).';
+      } else if (isAndroid) {
+        steps = 'Swipe down from the top of your screen and tap the Location icon to turn it On. Then come back here and tap Try again.';
+      } else {
+        steps = 'Allow location access for this site in your browser (lock icon next to the address), and make sure Location is turned on in your device settings.';
+      }
+      document.getElementById('gpsHelpSteps').textContent = steps;
+      gpsRetryWithForm = !!updateFormToo;
+      document.getElementById('gpsHelp').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    function hideGpsHelp() { document.getElementById('gpsHelp').classList.add('hidden'); }
+
     function locateUserGps(updateFormToo) {
       const statusEl = document.getElementById('gpsStatusText');
       if (!navigator.geolocation) {
@@ -1318,6 +1359,7 @@
           const nearest = where === 'telangana' ? OUTSIDE_HYD : findNearestArea(latitude, longitude);
           statusEl.textContent = `GPS: ${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E`;
           document.getElementById('drawerGpsBadge').textContent = 'GPS Locked';
+          hideGpsHelp();
 
           if (state.userGpsMarker && map) map.removeLayer(state.userGpsMarker);
           state.userGpsMarker = L.circleMarker([latitude, longitude], {
@@ -1332,9 +1374,10 @@
           if (updateFormToo) setFormLocation(latitude, longitude, true);
           showToast(where === 'telangana' ? 'GPS locked — you are outside Hyderabad (inside Telangana).' : `GPS locked near ${nearest}!`);
         },
-        () => {
+        (err) => {
           statusEl.textContent = 'Hyderabad, Telangana';
-          showToast('GPS permission not granted — you can tap the map or select an area.');
+          document.getElementById('drawerGpsBadge').textContent = 'GPS off';
+          showGpsHelp(err && err.code, updateFormToo);
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );
@@ -1465,6 +1508,8 @@
       });
 
       // GPS buttons
+      document.getElementById('gpsHelpClose').addEventListener('click', hideGpsHelp);
+      document.getElementById('gpsHelpRetry').addEventListener('click', () => locateUserGps(gpsRetryWithForm));
       document.getElementById('useGpsBtn').addEventListener('click', () => locateUserGps(false));
       document.getElementById('mobileGpsBtn').addEventListener('click', () => locateUserGps(false));
       document.getElementById('drawerGpsBtn').addEventListener('click', () => locateUserGps(true));
